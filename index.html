@@ -295,8 +295,16 @@ html.cc .ring{display:none}
    and show the code lines instantly. */
 @media(prefers-reduced-motion:reduce){.intro{display:none}.code .l{width:auto}.hire{translate:0 0}}
 
-/* USAGE: Basic phone layout. Hides some nav links so the nav fits, and makes the About grid one column. */
-@media(max-width:760px){nav a.hide{display:none}.about .s,.about .m,.about .h{grid-column:span 6}}
+/* MOBILE NAV: keep every section link available; the navigation can scroll horizontally. */
+@media(max-width:760px){
+  nav a.hide{display:inline-block}
+  nav{width:calc(100% - 20px);max-width:100%;justify-content:flex-start;gap:12px;padding:8px 12px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none}
+  nav b{flex:0 0 auto}
+  nav a{flex:0 0 auto;font-size:.78rem}
+  nav button.t{flex:0 0 auto}
+  .about .s,.about .m,.about .h{grid-column:1/-1}
+}
 
 /* USAGE (ACCESSIBILITY): Full "reduce motion" mode. Turns off all animations and transitions
    for people who get dizzy or sick from motion. */
@@ -372,6 +380,36 @@ html.cc .ring{display:none}
   body::before{animation:none}   /* stops repainting the full-screen aurora every frame */
   body::after{display:none}      /* removes the noise overlay, which uses expensive blend modes */
   .card,.pill,.stat,.btn,nav{backdrop-filter:blur(8px)}  /* a lighter blur is much cheaper for mobile GPUs */
+
+  /* FINAL RESPONSIVE SAFETY: prevent grid children and long text from widening the viewport. */
+  html,body{width:100%;max-width:100%;overflow-x:clip}
+  main,section,header.hero,footer{width:100%;min-width:0}
+  section,header.hero{padding-left:16px;padding-right:16px}
+  .about,.grid,.skills{width:100%;min-width:0;grid-template-columns:minmax(0,1fr)}
+  .about>* , .grid>* , .skills>*{min-width:0;max-width:100%}
+  .card{min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .card p,.lead,.contact p{overflow-wrap:anywhere}
+  .tags,.chips{min-width:0}
+  .stats{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat{min-width:0}
+  h1{max-width:100%;overflow-wrap:anywhere;word-break:normal}
+  .btns{width:100%}
+  .btns .btn{min-width:0}
+  .cf{width:100%;min-width:0}
+  .cf input,.cf textarea{min-width:0;font-size:16px}
+  .hire{right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}
+}
+
+/* Very narrow phones (320px–360px). */
+@media(max-width:380px){
+  nav{gap:9px;padding:7px 10px}
+  nav a{font-size:.7rem}
+  nav button.t{font-size:.75rem;padding:5px 9px}
+  h1{font-size:clamp(1.75rem,8.5vw,2.2rem)}
+  .stats{gap:8px}
+  .stat{padding:11px}
+  .stat small{font-size:.75rem}
+  .btns .btn{padding:12px 14px}
 }
 </style>
 </head>
@@ -475,15 +513,16 @@ html.cc .ring{display:none}
     <h2>Let’s build something together</h2>
     <p>I’m open to Java full stack developer roles. The quickest way to reach me is email.</p>
     <div class="btns"><a class="btn p mag" href="mailto:sumanthravichettu@gmail.com">Email me</a><a class="btn mag" href="https://github.com/" rel="noopener">GitHub</a><a class="btn mag" href="https://www.linkedin.com/" rel="noopener">LinkedIn</a></div>
-    <!-- USAGE: The form posts JSON to /api/contact (see the script at the bottom).
-         required + maxlength give basic validation. aria-label names each field for screen readers. -->
+    <!-- Web3Forms sends messages to your verified email without requiring a custom backend. -->
     <form class="cf" id="cf">
+      <input type="hidden" name="access_key" value="287aef48-15d5-47b5-8248-ec291bccb6d4">
+      <input type="hidden" name="subject" value="New portfolio message — Ravichettu Sumanth">
+      <input type="hidden" name="from_name" value="Ravichettu Sumanth Portfolio">
       <input name="name" placeholder="Your name" aria-label="Your name" required maxlength="100">
       <input name="email" type="email" placeholder="Your email" aria-label="Your email" required maxlength="150">
       <textarea name="message" placeholder="Your message" aria-label="Your message" required maxlength="2000"></textarea>
-      <button class="btn p" type="submit">Send message</button>
-      <!-- USAGE: role="status" makes screen readers announce "Sending..." and the result messages. -->
-      <p id="cs" role="status"></p>
+      <button class="btn p" id="sendBtn" type="submit">Send message</button>
+      <p id="cs" role="status" aria-live="polite"></p>
     </form>
   </div>
 </section>
@@ -623,30 +662,39 @@ html.cc .ring{display:none}
   // USAGE: The animation loop, which runs once per screen refresh. It eases the rotation toward a target
   // from time + pointer + scroll (the "*.06" smoothing), breathes the scale with a sine wave,
   // shifts position with scroll, then renders. t stays at 0 when reduced motion is on.
+  // Pause WebGL rendering when the tab is hidden to save mobile battery and GPU work.
+  var pageVisible=!document.hidden;
+  document.addEventListener('visibilitychange',function(){pageVisible=!document.hidden});
   (function frame(){
-    t+=reduce?0:.004;
-    g.rotation.y+=((t+mx*1.6+sy*1.2)-g.rotation.y)*.06;
-    g.rotation.x+=((my*.9+sy*.6)-g.rotation.x)*.06;
-    g.scale.setScalar((innerWidth>760?1:.7)*(1+Math.sin(sy*2)*.12));
-    g.position.y=sy*.5;dp.rotation.y=t*.4+sy*.3;cam.position.y=-sy*.3;
-    ren.render(scene,cam);requestAnimationFrame(frame);
+    if(pageVisible){
+      t+=reduce?0:.004;
+      g.rotation.y+=((t+mx*1.6+sy*1.2)-g.rotation.y)*.06;
+      g.rotation.x+=((my*.9+sy*.6)-g.rotation.x)*.06;
+      g.scale.setScalar((innerWidth>760?1:.7)*(1+Math.sin(sy*2)*.12));
+      g.position.y=sy*.5;dp.rotation.y=t*.4+sy*.3;cam.position.y=-sy*.3;
+      ren.render(scene,cam);
+    }
+    requestAnimationFrame(frame);
   })();
 })();
 </script>
 <script>
-// USAGE: Contact form handler. A separate script so a Three.js failure can't break the form.
-// preventDefault stops the page reloading. It sends the fields as JSON to /api/contact.
-// NOTE: /api/contact only works if you build that backend. On a static host (GitHub Pages, Netlify
-// without functions) it will always show the error message. Use a service like Formspree or Web3Forms,
-// or remove the form and keep the mailto button.
+// Web3Forms contact handler. Works on static hosting; no custom backend is needed.
 document.getElementById('cf').addEventListener('submit',async function(e){
-  e.preventDefault();var f=e.target,out=document.getElementById('cs');out.textContent='Sending...';
+  e.preventDefault();
+  var form=e.target,out=document.getElementById('cs'),button=document.getElementById('sendBtn');
+  out.textContent='Sending...';button.disabled=true;button.textContent='Sending...';
   try{
-    var r=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({name:f.name.value,email:f.email.value,message:f.message.value})});
-    if(!r.ok)throw new Error('bad');
-    out.textContent='Thanks, your message was sent.';f.reset();
-  }catch(err){out.textContent='Could not send. Check the fields and try again.'}
+    var response=await fetch('https://api.web3forms.com/submit',{method:'POST',body:new FormData(form)});
+    var result=await response.json();
+    if(!response.ok || !result.success) throw new Error(result.message || 'Submission failed');
+    out.textContent='Thanks! Your message has been sent successfully.';
+    form.reset();
+  }catch(error){
+    out.textContent='Sorry, your message could not be sent. Please try again or email me directly.';
+  }finally{
+    button.disabled=false;button.textContent='Send message';
+  }
 });
 </script>
 </body>
